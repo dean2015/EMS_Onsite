@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ระบบบันทึกข้อมูล EMS_Onsite - รพ.ยะรัง (v1.1)</title>
+  <title>ระบบบันทึกข้อมูล EMS_Onsite - รพ.ยะรัง (v1.3)</title>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -22,7 +22,7 @@
     }
     .header h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
     .header p { margin: 4px 0 0; font-size: 0.85rem; opacity: 0.9; }
-    .container { max-width: 600px; margin: 16px auto; padding: 0 12px; }
+    .container { max-width: 780px; margin: 16px auto; padding: 0 12px; }
     .card {
       background: var(--card); border-radius: 12px; padding: 16px;
       margin-bottom: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.06);
@@ -52,12 +52,69 @@
     .triage-red { border-left: 4px solid #ef4444; }
     .triage-orange { border-left: 4px solid #f97316; }
     .status-msg { text-align: center; margin-top: 10px; font-size: 0.9rem; font-weight: 500; }
+
+    /* แถบค้นหาและตัวกรองตาราง */
+    .filter-bar {
+      display: grid; grid-template-columns: 1.6fr 1.2fr 0.8fr auto;
+      gap: 8px; margin-bottom: 12px; align-items: center;
+    }
+    @media (max-width: 600px) {
+      .filter-bar { grid-template-columns: 1fr 1fr; }
+    }
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; min-width: 620px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+    th { background: #f1f5f9; color: #334155; font-weight: 600; white-space: nowrap; }
+    tr:hover td { background: #f8fafc; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 500; white-space: nowrap;
+    }
+    .b-red { background: #fee2e2; color: #b91c1c; }
+    .b-orange { background: #ffedd5; color: #c2410c; }
+    .b-yellow { background: #fef9c3; color: #a16207; }
+    .b-green { background: #dcfce7; color: #15803d; }
+    .b-white { background: #f1f5f9; color: #475569; }
+    .empty-row { text-align: center; color: #64748b; padding: 16px; }
+
+    .btn-sm {
+      padding: 4px 8px; border-radius: 6px; border: none;
+      font-size: 0.78rem; cursor: pointer; font-weight: 500;
+    }
+    .btn-view { background: #e0f2fe; color: #0369a1; margin-right: 4px; }
+    .btn-del { background: #fee2e2; color: #b91c1c; }
+    .btn-refresh {
+      padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px;
+      background: #f8fafc; cursor: pointer; font-size: 0.85rem; white-space: nowrap;
+    }
+
+    /* Modal รายละเอียดเคส */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      justify-content: center; align-items: center; z-index: 999; padding: 16px;
+    }
+    .modal-box {
+      background: #fff; border-radius: 12px; max-width: 440px; width: 100%;
+      padding: 18px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; margin-bottom: 12px;
+      font-weight: 600; color: var(--primary-dark);
+    }
+    .detail-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed #f1f5f9; font-size: 0.9rem; }
+    .detail-label { color: #64748b; }
+    .detail-val { font-weight: 500; text-align: right; }
+    .btn-close-modal {
+      margin-top: 14px; width: 100%; padding: 9px; border: none;
+      border-radius: 8px; background: var(--primary); color: #fff; font-weight: 500; cursor: pointer;
+    }
   </style>
 </head>
 <body>
 
 <div class="header">
-  <h1>🚑 ระบบบันทึกข้อมูล EMS_Onsite (v1.1)</h1>
+  <h1>🚑 ระบบบันทึกข้อมูล EMS_Onsite (v1.3)</h1>
   <p>โรงพยาบาลยะรัง จังหวัดปัตตานี (Sync Google Drive)</p>
 </div>
 
@@ -156,25 +213,169 @@
       <div class="status-msg" id="statusMsg"></div>
     </form>
   </div>
+
+  <!-- ตารางรายการเคสล่าสุด (ค้นหา / กรอง / เลือกจำนวนแถว / ดู / ลบ) -->
+  <div class="card">
+    <div class="card-title">🕒 รายการเคสที่บันทึกล่าสุด</div>
+
+    <div class="filter-bar">
+      <input type="text" id="searchInput" placeholder="🔍 ค้นหาเลขที่/HN, อาการ, ผลการนำส่ง..." oninput="applyFilters()">
+      <select id="filterTriage" onchange="applyFilters()">
+        <option value="">ทุก Triage</option>
+        <option value="แดง">🔴 วิกฤต (แดง)</option>
+        <option value="ส้ม">🟠 เร่งด่วนมาก (ส้ม)</option>
+        <option value="เหลือง">🟡 เร่งด่วน (เหลือง)</option>
+        <option value="เขียว">🟢 ไม่รุนแรง (เขียว)</option>
+        <option value="ขาว">⚪ ทั่วไป (ขาว)</option>
+      </select>
+      <select id="rowLimit" onchange="loadDashboard()">
+        <option value="10" selected>10 แถว</option>
+        <option value="25">25 แถว</option>
+        <option value="50">50 แถว</option>
+      </select>
+      <button type="button" class="btn-refresh" onclick="loadDashboard()">🔄 รีเฟรช</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>วันที่</th>
+            <th>เลขที่/HN</th>
+            <th>Triage</th>
+            <th>อาการสำคัญ</th>
+            <th>ผลการนำส่ง</th>
+            <th>จัดการ</th>
+          </tr>
+        </thead>
+        <tbody id="recentTableBody">
+          <tr><td colspan="6" class="empty-row">กำลังโหลดข้อมูล...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal ดูรายละเอียดเคส -->
+<div class="modal-backdrop" id="detailModal" onclick="if(event.target===this) closeDetailModal()">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span>📄 รายละเอียดเคส EMS_Onsite</span>
+      <span style="cursor:pointer; font-size:1.1rem;" onclick="closeDetailModal()">✕</span>
+    </div>
+    <div id="detailContent"></div>
+    <button type="button" class="btn-close-modal" onclick="closeDetailModal()">ปิดหน้าต่าง</button>
+  </div>
 </div>
 
 <script>
-  // [แก้จุดที่ 1] วาง Web App URL ของไฟล์ EMS_Onsite ที่นี่
-  const SCRIPT_URL = "https://dean2015.github.io/EMS_Onsite/";
+  const SCRIPT_URL = "YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL";
+  let currentCases = [];
 
   document.getElementById('incidentDate').valueAsDate = new Date();
 
-  async function loadDashboard() {
-    if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) return;
+  function getTriageBadge(triageText) {
+    if (triageText.includes("แดง")) return `<span class="badge b-red">${triageText}</span>`;
+    if (triageText.includes("ส้ม")) return `<span class="badge b-orange">${triageText}</span>`;
+    if (triageText.includes("เหลือง")) return `<span class="badge b-yellow">${triageText}</span>`;
+    if (triageText.includes("เขียว")) return `<span class="badge b-green">${triageText}</span>`;
+    return `<span class="badge b-white">${triageText || "-"}</span>`;
+  }
+
+  function applyFilters() {
+    const q = (document.getElementById('searchInput').value || "").trim().toLowerCase();
+    const tri = document.getElementById('filterTriage').value || "";
+
+    const filtered = currentCases.filter(item => {
+      const matchTriage = !tri || (item.triage && item.triage.includes(tri));
+      const haystack = `${item.incidentDate} ${item.caseId} ${item.triage} ${item.chiefComplaint} ${item.outcome} ${item.recorder}`.toLowerCase();
+      const matchQuery = !q || haystack.includes(q);
+      return matchTriage && matchQuery;
+    });
+
+    renderRecentTable(filtered);
+  }
+
+  function renderRecentTable(cases) {
+    const tbody = document.getElementById('recentTableBody');
+    if (!cases || cases.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-row">ไม่พบข้อมูลเคสตามเงื่อนไขที่เลือก</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = cases.map(item => `
+      <tr>
+        <td>${item.incidentDate || "-"}</td>
+        <td><strong>${item.caseId || "-"}</strong></td>
+        <td>${getTriageBadge(item.triage)}</td>
+        <td>${item.chiefComplaint || "-"}</td>
+        <td>${item.outcome || "-"}</td>
+        <td style="white-space:nowrap;">
+          <button type="button" class="btn-sm btn-view" onclick='openDetailModal(${JSON.stringify(item)})'>ดู</button>
+          <button type="button" class="btn-sm btn-del" onclick="deleteCase(${item.rowIndex}, '${String(item.caseId || "").replace(/'/g, "\\'")}')">ลบ</button>
+        </td>
+      </tr>
+    `).join("");
+  }
+
+  function openDetailModal(item) {
+    document.getElementById('detailContent').innerHTML = `
+      <div class="detail-row"><span class="detail-label">เลขที่ปฏิบัติการ / HN</span><span class="detail-val">${item.caseId || "-"}</span></div>
+      <div class="detail-row"><span class="detail-label">วันที่ออกเหตุ</span><span class="detail-val">${item.incidentDate || "-"}</span></div>
+      <div class="detail-row"><span class="detail-label">ระดับ Triage</span><span class="detail-val">${getTriageBadge(item.triage)}</span></div>
+      <div class="detail-row"><span class="detail-label">อาการสำคัญ</span><span class="detail-val">${item.chiefComplaint || "-"}</span></div>
+      <div class="detail-row"><span class="detail-label">ผลการรักษา / การนำส่ง</span><span class="detail-val">${item.outcome || "-"}</span></div>
+      <div class="detail-row"><span class="detail-label">ผู้บันทึก</span><span class="detail-val">${item.recorder || "-"}</span></div>
+      <div class="detail-row"><span class="detail-label">เวลาที่บันทึก</span><span class="detail-val">${item.timestamp || "-"}</span></div>
+    `;
+    document.getElementById('detailModal').style.display = 'flex';
+  }
+
+  function closeDetailModal() {
+    document.getElementById('detailModal').style.display = 'none';
+  }
+
+  async function deleteCase(rowIndex, caseId) {
+    if (!rowIndex || !SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) return;
     const year = document.getElementById('filterYear').value;
+    const ok = confirm(`ยืนยันลบรายการ "${caseId}" (แถวที่ ${rowIndex} ในชีท ปีงบ_${year}) หรือไม่?`);
+    if (!ok) return;
+
     try {
-      const res = await fetch(`${SCRIPT_URL}?action=getDashboard&year=${year}`);
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action: "delete", fiscalYear: year, rowIndex: rowIndex })
+      });
+      const result = await res.json();
+      if (result.status === "success") {
+        loadDashboard();
+      } else {
+        alert("ลบข้อมูลไม่สำเร็จ: " + result.message);
+      }
+    } catch (err) {
+      alert("เกิดข้อผิดพลาดในการลบข้อมูล: " + err.message);
+    }
+  }
+
+  async function loadDashboard() {
+    if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) {
+      currentCases = [];
+      applyFilters();
+      return;
+    }
+    const year = document.getElementById('filterYear').value;
+    const limit = document.getElementById('rowLimit').value;
+    try {
+      const res = await fetch(`${SCRIPT_URL}?action=getDashboard&year=${year}&limit=${limit}`);
       const data = await res.json();
       document.getElementById('kpiTotal').innerText = data.total || 0;
       document.getElementById('kpiRed').innerText = data.triage["Resuscitation (แดง)"] || 0;
       document.getElementById('kpiOrange').innerText = data.triage["Emergency (ส้ม)"] || 0;
+      currentCases = data.recentCases || [];
+      applyFilters();
     } catch (err) {
       console.error("โหลดข้อมูลสรุปไม่สำเร็จ:", err);
+      document.getElementById('recentTableBody').innerHTML = `<tr><td colspan="6" class="empty-row">โหลดรายการล่าสุดไม่สำเร็จ</td></tr>`;
     }
   }
 
@@ -206,7 +407,9 @@
       if (result.status === "success") {
         msg.style.color = "#0d7a5f";
         msg.innerText = "✅ บันทึกข้อมูลลงไฟล์ EMS_Onsite เรียบร้อย!";
+        document.getElementById('filterYear').value = payload.fiscalYear;
         document.getElementById('emsForm').reset();
+        document.getElementById('fiscalYear').value = payload.fiscalYear;
         document.getElementById('incidentDate').valueAsDate = new Date();
         loadDashboard();
       } else {
