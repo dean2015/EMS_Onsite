@@ -3,13 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ระบบบันทึกข้อมูล EMS - รพ.ยะรัง (v1.0)</title>
+  <title>ระบบบันทึกข้อมูล EMS_Onsite - รพ.ยะรัง (v1.1)</title>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --primary: #0d7a5f; /* โทนเขียว รพ.ยะรัง */
+      --primary: #0d7a5f;
       --primary-dark: #095844;
-      --accent: #f59e0b;
       --bg: #f3f6f4;
       --card: #ffffff;
       --text: #1f2937;
@@ -28,7 +27,10 @@
       background: var(--card); border-radius: 12px; padding: 16px;
       margin-bottom: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.06);
     }
-    .card-title { font-weight: 600; color: var(--primary-dark); margin-bottom: 12px; font-size: 1.05rem; border-bottom: 2px solid #e5e7eb; padding-bottom: 6px; }
+    .card-title {
+      font-weight: 600; color: var(--primary-dark); margin-bottom: 12px;
+      font-size: 1.05rem; border-bottom: 2px solid #e5e7eb; padding-bottom: 6px;
+    }
     .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
     .kpi-box { background: #f8fafc; padding: 10px 6px; border-radius: 8px; border: 1px solid #e2e8f0; }
     .kpi-num { font-size: 1.3rem; font-weight: 700; color: var(--primary); }
@@ -49,23 +51,20 @@
     .btn-submit:disabled { background: #94a3b8; cursor: not-allowed; }
     .triage-red { border-left: 4px solid #ef4444; }
     .triage-orange { border-left: 4px solid #f97316; }
-    .triage-yellow { border-left: 4px solid #eab308; }
-    .triage-green { border-left: 4px solid #22c55e; }
     .status-msg { text-align: center; margin-top: 10px; font-size: 0.9rem; font-weight: 500; }
   </style>
 </head>
 <body>
 
 <div class="header">
-  <h1>🚑 ระบบบันทึกข้อมูลปฏิบัติการ EMS</h1>
+  <h1>🚑 ระบบบันทึกข้อมูล EMS_Onsite (v1.1)</h1>
   <p>โรงพยาบาลยะรัง จังหวัดปัตตานี (Sync Google Drive)</p>
 </div>
 
 <div class="container">
-  <!-- ส่วนสรุป KPI แยกตามปีงบประมาณ -->
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <span style="font-weight:600; color:var(--primary-dark);">📊 สรุปยอดเคสสะสม</span>
+      <span style="font-weight:600; color:var(--primary-dark);">📊 สรุปยอดเคส EMS_Onsite</span>
       <select id="filterYear" style="width:auto; padding:4px 8px;" onchange="loadDashboard()">
         <option value="2570" selected>ปีงบ 2570</option>
         <option value="2569">ปีงบ 2569</option>
@@ -89,9 +88,8 @@
     </div>
   </div>
 
-  <!-- ฟอร์มบันทึกข้อมูล -->
   <div class="card">
-    <div class="card-title">📝 บันทึกข้อมูลการออกเหตุใหม่</div>
+    <div class="card-title">📝 บันทึกข้อมูลการออกเหตุ (EMS_Onsite)</div>
     <form id="emsForm">
       <div class="form-group">
         <label>ปีงบประมาณ</label>
@@ -154,21 +152,20 @@
         <input type="text" id="recorder" placeholder="ระบุชื่อ-ตำแหน่งผู้บันทึก" required>
       </div>
 
-      <button type="submit" class="btn-submit" id="submitBtn">💾 บันทึกข้อมูลลง Google Drive</button>
+      <button type="submit" class="btn-submit" id="submitBtn">💾 บันทึกข้อมูลลง EMS_Onsite</button>
       <div class="status-msg" id="statusMsg"></div>
     </form>
   </div>
 </div>
 
 <script>
-  // นำ Web App URL จาก Google Apps Script มาวางที่นี่
-  const SCRIPT_URL = "YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL";
+  // [แก้จุดที่ 1] วาง Web App URL ของไฟล์ EMS_Onsite ที่นี่
+  const SCRIPT_URL = "https://dean2015.github.io/EMS_Onsite/";
 
-  // ตั้งค่าวันที่ปัจจุบันอัตโนมัติ
   document.getElementById('incidentDate').valueAsDate = new Date();
 
   async function loadDashboard() {
-    if (SCRIPT_URL.includes("YOUR_GOOGLE")) return;
+    if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) return;
     const year = document.getElementById('filterYear').value;
     try {
       const res = await fetch(`${SCRIPT_URL}?action=getDashboard&year=${year}`);
@@ -185,9 +182,9 @@
     e.preventDefault();
     const btn = document.getElementById('submitBtn');
     const msg = document.getElementById('statusMsg');
-    
+
     btn.disabled = true;
-    btn.innerText = "⏳ กำลังบันทึกข้อมูล...";
+    btn.innerText = "⏳ กำลังบันทึกข้อมูลลง EMS_Onsite...";
     msg.innerText = "";
 
     const payload = {
@@ -208,7 +205,7 @@
       const result = await response.json();
       if (result.status === "success") {
         msg.style.color = "#0d7a5f";
-        msg.innerText = "✅ บันทึกข้อมูลเข้าไฟล์ EMS บน Google Drive เรียบร้อย!";
+        msg.innerText = "✅ บันทึกข้อมูลลงไฟล์ EMS_Onsite เรียบร้อย!";
         document.getElementById('emsForm').reset();
         document.getElementById('incidentDate').valueAsDate = new Date();
         loadDashboard();
@@ -220,7 +217,7 @@
       msg.innerText = "❌ เกิดข้อผิดพลาด: " + error.message;
     } finally {
       btn.disabled = false;
-      btn.innerText = "💾 บันทึกข้อมูลลง Google Drive";
+      btn.innerText = "💾 บันทึกข้อมูลลง EMS_Onsite";
     }
   });
 
