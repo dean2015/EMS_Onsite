@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ระบบบันทึกข้อมูล EMS_Onsite - รพ.ยะรัง (v1.5)</title>
+  <title>ระบบบันทึกข้อมูล EMS_Onsite - รพ.ยะรัง (v1.5.3)</title>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -130,7 +130,7 @@
 <body>
 
 <div class="header">
-  <h1>🚑 ระบบบันทึกข้อมูล EMS_Onsite (v1.5)</h1>
+  <h1>🚑 ระบบบันทึกข้อมูล EMS_Onsite (v1.5.3)</h1>
   <p>โรงพยาบาลยะรัง จังหวัดปัตตานี (Sync Google Drive)</p>
 </div>
 
@@ -312,7 +312,6 @@
     </form>
   </div>
 
-  <!-- ตารางรายการเคสล่าสุด -->
   <div class="card">
     <div class="card-title">🕒 รายการเคสที่บันทึกล่าสุด</div>
 
@@ -356,11 +355,10 @@
   </div>
 </div>
 
-<!-- Modal ดูรายละเอียดเคส -->
 <div class="modal-backdrop" id="detailModal" onclick="if(event.target===this) closeDetailModal()">
   <div class="modal-box">
     <div class="modal-header">
-      <span>📄 รายละเอียดเคส EMS_Onsite (v1.5)</span>
+      <span>📄 รายละเอียดเคส EMS_Onsite (v1.5.3)</span>
       <span style="cursor:pointer; font-size:1.1rem;" onclick="closeDetailModal()">✕</span>
     </div>
     <div id="detailContent"></div>
@@ -425,6 +423,21 @@
     }
     const diff = mIn - mOut;
     outField.value = diff >= 0 ? Number(diff.toFixed(1)) : "ตรวจสอบเลขไมล์";
+  }
+
+  async function postToScript(payload) {
+    const response = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    const text = await response.text();
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      throw new Error("เซิร์ฟเวอร์ตอบกลับไม่ใช่ JSON: " + text.slice(0, 120));
+    }
   }
 
   function getTriageBadge(triageText) {
@@ -498,17 +511,13 @@
   }
 
   async function deleteCase(rowIndex, caseId) {
-    if (!rowIndex || !SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) return;
+    if (!rowIndex || !SCRIPT_URL) return;
     const year = document.getElementById('filterYear').value;
     const ok = confirm(`ยืนยันลบรายการ "${caseId}" (แถวที่ ${rowIndex} ในชีท ปีงบ_${year}) หรือไม่?`);
     if (!ok) return;
 
     try {
-      const res = await fetch(SCRIPT_URL, {
-        method: 'POST',
-        body: JSON.stringify({ action: "delete", fiscalYear: year, rowIndex: rowIndex })
-      });
-      const result = await res.json();
+      const result = await postToScript({ action: "delete", fiscalYear: year, rowIndex: rowIndex });
       if (result.status === "success") {
         loadDashboard();
       } else {
@@ -520,7 +529,7 @@
   }
 
   async function loadDashboard() {
-    if (!SCRIPT_URL || SCRIPT_URL.includes("YOUR_GOOGLE")) {
+    if (!SCRIPT_URL) {
       currentCases = [];
       applyFilters();
       return;
@@ -528,8 +537,11 @@
     const year = document.getElementById('filterYear').value;
     const limit = document.getElementById('rowLimit').value;
     try {
-      const res = await fetch(`${SCRIPT_URL}?action=getDashboard&year=${year}&limit=${limit}`);
-      const data = await res.json();
+      const res = await fetch(`${SCRIPT_URL}?action=getDashboard&year=${year}&limit=${limit}`, {
+        redirect: 'follow'
+      });
+      const text = await res.text();
+      const data = JSON.parse(text);
       document.getElementById('kpiTotal').innerText = data.total || 0;
       document.getElementById('kpiRed').innerText = data.triage["Resuscitation (แดง)"] || 0;
       document.getElementById('kpiOrange').innerText = data.triage["Emergency (ส้ม)"] || 0;
@@ -586,14 +598,10 @@
     };
 
     try {
-      const response = await fetch(SCRIPT_URL, {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
-      const result = await response.json();
+      const result = await postToScript(payload);
       if (result.status === "success") {
         msg.style.color = "#0d7a5f";
-        msg.innerText = "✅ บันทึกข้อมูลลงไฟล์ EMS_Onsite (v1.5) เรียบร้อย!";
+        msg.innerText = "✅ บันทึกข้อมูลลงไฟล์ EMS_Onsite (v1.5.3) เรียบร้อย!";
         document.getElementById('filterYear').value = payload.fiscalYear;
         document.getElementById('emsForm').reset();
         document.getElementById('fiscalYear').value = payload.fiscalYear;
