@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบบันทึกข้อมูล EMS - รพ.ยะรัง (v1.0)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #0d7a5f; /* โทนเขียว รพ.ยะรัง */
+      --primary-dark: #095844;
+      --accent: #f59e0b;
+      --bg: #f3f6f4;
+      --card: #ffffff;
+      --text: #1f2937;
+    }
+    * { box-sizing: border-box; font-family: 'Prompt', sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
+    .header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white; padding: 18px 16px; text-align: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .header h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+    .header p { margin: 4px 0 0; font-size: 0.85rem; opacity: 0.9; }
+    .container { max-width: 600px; margin: 16px auto; padding: 0 12px; }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 16px;
+      margin-bottom: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    .card-title { font-weight: 600; color: var(--primary-dark); margin-bottom: 12px; font-size: 1.05rem; border-bottom: 2px solid #e5e7eb; padding-bottom: 6px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+    .kpi-box { background: #f8fafc; padding: 10px 6px; border-radius: 8px; border: 1px solid #e2e8f0; }
+    .kpi-num { font-size: 1.3rem; font-weight: 700; color: var(--primary); }
+    .kpi-label { font-size: 0.75rem; color: #64748b; }
+    .form-group { margin-bottom: 12px; }
+    label { display: block; font-size: 0.9rem; font-weight: 500; margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1;
+      border-radius: 8px; font-size: 0.95rem; background: #fff;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--primary); }
+    .btn-submit {
+      width: 100%; padding: 12px; background: var(--primary); color: white;
+      border: none; border-radius: 8px; font-size: 1rem; font-weight: 600;
+      cursor: pointer; transition: 0.2s;
+    }
+    .btn-submit:hover { background: var(--primary-dark); }
+    .btn-submit:disabled { background: #94a3b8; cursor: not-allowed; }
+    .triage-red { border-left: 4px solid #ef4444; }
+    .triage-orange { border-left: 4px solid #f97316; }
+    .triage-yellow { border-left: 4px solid #eab308; }
+    .triage-green { border-left: 4px solid #22c55e; }
+    .status-msg { text-align: center; margin-top: 10px; font-size: 0.9rem; font-weight: 500; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🚑 ระบบบันทึกข้อมูลปฏิบัติการ EMS</h1>
+  <p>โรงพยาบาลยะรัง จังหวัดปัตตานี (Sync Google Drive)</p>
+</div>
+
+<div class="container">
+  <!-- ส่วนสรุป KPI แยกตามปีงบประมาณ -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <span style="font-weight:600; color:var(--primary-dark);">📊 สรุปยอดเคสสะสม</span>
+      <select id="filterYear" style="width:auto; padding:4px 8px;" onchange="loadDashboard()">
+        <option value="2570" selected>ปีงบ 2570</option>
+        <option value="2569">ปีงบ 2569</option>
+        <option value="2568">ปีงบ 2568</option>
+        <option value="2567">ปีงบ 2567</option>
+      </select>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-box">
+        <div class="kpi-num" id="kpiTotal">-</div>
+        <div class="kpi-label">เคสทั้งหมด</div>
+      </div>
+      <div class="kpi-box triage-red">
+        <div class="kpi-num" id="kpiRed" style="color:#ef4444;">-</div>
+        <div class="kpi-label">วิกฤต (แดง)</div>
+      </div>
+      <div class="kpi-box triage-orange">
+        <div class="kpi-num" id="kpiOrange" style="color:#f97316;">-</div>
+        <div class="kpi-label">เร่งด่วน (ส้ม)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ฟอร์มบันทึกข้อมูล -->
+  <div class="card">
+    <div class="card-title">📝 บันทึกข้อมูลการออกเหตุใหม่</div>
+    <form id="emsForm">
+      <div class="form-group">
+        <label>ปีงบประมาณ</label>
+        <select id="fiscalYear" required>
+          <option value="2570" selected>2570</option>
+          <option value="2569">2569</option>
+          <option value="2568">2568</option>
+          <option value="2567">2567</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>วันที่ออกเหตุ</label>
+        <input type="date" id="incidentDate" required>
+      </div>
+
+      <div class="form-group">
+        <label>เลขที่ปฏิบัติการ / HN</label>
+        <input type="text" id="caseId" placeholder="เช่น EMS-69-001 หรือ HN" required>
+      </div>
+
+      <div class="form-group">
+        <label>ระดับความรุนแรง (Triage)</label>
+        <select id="triage" required>
+          <option value="">-- เลือกระดับ Triage --</option>
+          <option value="Resuscitation (แดง)">🔴 Resuscitation (แดง - วิกฤต)</option>
+          <option value="Emergency (ส้ม)">🟠 Emergency (ส้ม - เร่งด่วนมาก)</option>
+          <option value="Urgency (เหลือง)">🟡 Urgency (เหลือง - เร่งด่วน)</option>
+          <option value="Semi-Urgency (เขียว)">🟢 Semi-Urgency (เขียว - ไม่รุนแรง)</option>
+          <option value="Non-Urgency (ขาว)">⚪ Non-Urgency (ขาว - ทั่วไป)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>อาการสำคัญ (Chief Complaint)</label>
+        <input type="text" id="chiefComplaint" list="complaintList" placeholder="เลือกหรือพิมพ์อาการสำคัญ" required>
+        <datalist id="complaintList">
+          <option value="อุบัติเหตุจราจร (Traffic Accident)">
+          <option value="หายใจลำบาก / หอบเหนื่อย (Dyspnea)">
+          <option value="เจ็บแน่นหน้าอก (Chest Pain)">
+          <option value="หมดสติ / ไม่รู้สึกตัว (Unconscious)">
+          <option value="ชักเกร็ง (Seizure)">
+          <option value="ปวดท้องรุนแรง (Abdominal Pain)">
+        </datalist>
+      </div>
+
+      <div class="form-group">
+        <label>ผลการรักษา / การนำส่ง</label>
+        <select id="outcome" required>
+          <option value="นำส่ง ER รพ.ยะรัง">นำส่ง ER รพ.ยะรัง</option>
+          <option value="ส่งต่อ รพ.ปัตตานี (Refer)">ส่งต่อ รพ.ปัตตานี (Refer)</option>
+          <option value="ปฐมพยาบาล ณ จุดเกิดเหตุ">ปฐมพยาบาล ณ จุดเกิดเหตุ</option>
+          <option value="ปฏิเสธการรักษา/นำส่ง">ปฏิเสธการรักษา/นำส่ง</option>
+          <option value="เสียชีวิต ณ จุดเกิดเหตุ">เสียชีวิต ณ จุดเกิดเหตุ</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>ผู้บันทึกข้อมูล</label>
+        <input type="text" id="recorder" placeholder="ระบุชื่อ-ตำแหน่งผู้บันทึก" required>
+      </div>
+
+      <button type="submit" class="btn-submit" id="submitBtn">💾 บันทึกข้อมูลลง Google Drive</button>
+      <div class="status-msg" id="statusMsg"></div>
+    </form>
+  </div>
+</div>
+
+<script>
+  // นำ Web App URL จาก Google Apps Script มาวางที่นี่
+  const SCRIPT_URL = "YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL";
+
+  // ตั้งค่าวันที่ปัจจุบันอัตโนมัติ
+  document.getElementById('incidentDate').valueAsDate = new Date();
+
+  async function loadDashboard() {
+    if (SCRIPT_URL.includes("YOUR_GOOGLE")) return;
+    const year = document.getElementById('filterYear').value;
+    try {
+      const res = await fetch(`${SCRIPT_URL}?action=getDashboard&year=${year}`);
+      const data = await res.json();
+      document.getElementById('kpiTotal').innerText = data.total || 0;
+      document.getElementById('kpiRed').innerText = data.triage["Resuscitation (แดง)"] || 0;
+      document.getElementById('kpiOrange').innerText = data.triage["Emergency (ส้ม)"] || 0;
+    } catch (err) {
+      console.error("โหลดข้อมูลสรุปไม่สำเร็จ:", err);
+    }
+  }
+
+  document.getElementById('emsForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('submitBtn');
+    const msg = document.getElementById('statusMsg');
+    
+    btn.disabled = true;
+    btn.innerText = "⏳ กำลังบันทึกข้อมูล...";
+    msg.innerText = "";
+
+    const payload = {
+      fiscalYear: document.getElementById('fiscalYear').value,
+      incidentDate: document.getElementById('incidentDate').value,
+      caseId: document.getElementById('caseId').value,
+      triage: document.getElementById('triage').value,
+      chiefComplaint: document.getElementById('chiefComplaint').value,
+      outcome: document.getElementById('outcome').value,
+      recorder: document.getElementById('recorder').value
+    };
+
+    try {
+      const response = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json();
+      if (result.status === "success") {
+        msg.style.color = "#0d7a5f";
+        msg.innerText = "✅ บันทึกข้อมูลเข้าไฟล์ EMS บน Google Drive เรียบร้อย!";
+        document.getElementById('emsForm').reset();
+        document.getElementById('incidentDate').valueAsDate = new Date();
+        loadDashboard();
+      } else {
+        throw new Error(result.message);
+      }
+    } catch (error) {
+      msg.style.color = "#ef4444";
+      msg.innerText = "❌ เกิดข้อผิดพลาด: " + error.message;
+    } finally {
+      btn.disabled = false;
+      btn.innerText = "💾 บันทึกข้อมูลลง Google Drive";
+    }
+  });
+
+  window.onload = loadDashboard;
+</script>
+
+</body>
+</html>
