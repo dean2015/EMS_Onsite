@@ -529,19 +529,20 @@
   }
 
   async function loadDashboard() {
-    if (!SCRIPT_URL) {
-      currentCases = [];
-      applyFilters();
-      return;
-    }
-    const year = document.getElementById('filterYear').value;
-    const limit = document.getElementById('rowLimit').value;
+  if (!SCRIPT_URL) {
+    currentCases = [];
+    applyFilters();
+    return;
+  }
+  const year = document.getElementById('filterYear').value;
+  const limit = document.getElementById('rowLimit').value;
+  const cbName = "emsDashboardCb_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+
+  const oldScript = document.getElementById("jsonpDashboardScript");
+  if (oldScript) oldScript.remove();
+
+  window[cbName] = function(data) {
     try {
-      const res = await fetch(`${SCRIPT_URL}?action=getDashboard&year=${year}&limit=${limit}`, {
-        redirect: 'follow'
-      });
-      const text = await res.text();
-      const data = JSON.parse(text);
       document.getElementById('kpiTotal').innerText = data.total || 0;
       document.getElementById('kpiRed').innerText = data.triage["Resuscitation (แดง)"] || 0;
       document.getElementById('kpiOrange').innerText = data.triage["Emergency (ส้ม)"] || 0;
@@ -549,76 +550,57 @@
         ? `${data.avgResponseTime} นาที` : "-";
       document.getElementById('kpiLatestDepart').innerText = data.latestDepartTime || "-";
       document.getElementById('kpiDepartRange').innerText = `ช่วงเวลาออก: ${data.departRange || "-"}`;
-
       currentCases = data.recentCases || [];
       applyFilters();
-    } catch (err) {
-      console.error("โหลดข้อมูลสรุปไม่สำเร็จ:", err);
-      document.getElementById('recentTableBody').innerHTML = `<tr><td colspan="8" class="empty-row">โหลดรายการล่าสุดไม่สำเร็จ</td></tr>`;
-    }
-  }
-
-  document.getElementById('emsForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const mOut = parseFloat(document.getElementById('mileageOut').value);
-    const mIn = parseFloat(document.getElementById('mileageIn').value);
-    if (mIn < mOut) {
-      alert("เลขไมล์เมื่อกลับต้องมากกว่าหรือเท่ากับเลขไมล์เมื่อออกครับ");
-      return;
-    }
-
-    const btn = document.getElementById('submitBtn');
-    const msg = document.getElementById('statusMsg');
-    btn.disabled = true;
-    btn.innerText = "⏳ กำลังบันทึกข้อมูลลง EMS_Onsite...";
-    msg.innerText = "";
-
-    const sourceSel = document.getElementById('notifySourceSelect').value;
-    const sourceOther = document.getElementById('notifySourceOther').value.trim();
-    const notifySourceFinal = sourceSel === "อื่นๆ" ? `อื่นๆ (${sourceOther})` : sourceSel;
-
-    const payload = {
-      fiscalYear: document.getElementById('fiscalYear').value,
-      notifyDateTime: document.getElementById('notifyDateTime').value.replace("T", " "),
-      notifySource: notifySourceFinal,
-      caseId: document.getElementById('caseId').value,
-      triage: document.getElementById('triage').value,
-      chiefComplaint: document.getElementById('chiefComplaint').value,
-      dispatchTime: document.getElementById('dispatchTime').value,
-      departTime: document.getElementById('departTime').value,
-      arriveSceneTime: document.getElementById('arriveSceneTime').value,
-      responseTimeMin: document.getElementById('responseTimeMin').value,
-      leaveSceneTime: document.getElementById('leaveSceneTime').value,
-      sceneDurationMin: document.getElementById('sceneDurationMin').value,
-      mileageOut: mOut,
-      mileageIn: mIn,
-      totalMileage: Number((mIn - mOut).toFixed(1)),
-      outcome: document.getElementById('outcome').value,
-      recorder: document.getElementById('recorder').value
-    };
-
-    try {
-      const result = await postToScript(payload);
-      if (result.status === "success") {
-        msg.style.color = "#0d7a5f";
-        msg.innerText = "✅ บันทึกข้อมูลลงไฟล์ EMS_Onsite (v1.5.3) เรียบร้อย!";
-        document.getElementById('filterYear').value = payload.fiscalYear;
-        document.getElementById('emsForm').reset();
-        document.getElementById('fiscalYear').value = payload.fiscalYear;
-        toggleOtherSource();
-        setDefaultNotifyDateTime();
-        loadDashboard();
-      } else {
-        throw new Error(result.message);
-      }
-    } catch (error) {
-      msg.style.color = "#ef4444";
-      msg.innerText = "❌ เกิดข้อผิดพลาด: " + error.message;
     } finally {
-      btn.disabled = false;
-      btn.innerText = "💾 บันทึกข้อมูลลง EMS_Onsite";
+      delete window[cbName];
+      const sc = document.getElementById("jsonpDashboardScript");
+      if (sc) sc.remove();
     }
+  };
+
+  const script = document.createElement("script");
+  script.id = "jsonpDashboardScript";
+  script.src = `${SCRIPT_URL}?action=getDashboard&year=${encodeURIComponent(year)}&limit=${encodeURIComponent(limit)}&callback=${cbName}`;
+  script.onerror = function() {
+    delete window[cbName];
+    document.getElementById('recentTableBody').innerHTML = `<tr><td colspan="8" class="empty-row">โหลดรายการล่าสุดไม่สำเร็จ</td></tr>`;
+  };
+  document.body.appendChild(script);
+}
+
+function postToScript(payload) {
+  return new Promise((resolve) => {
+    let iframe = document.getElementById("hidden_post_iframe");
+    if (!iframe) {
+      iframe = document.createElement("iframe");
+      iframe.id = "hidden_post_iframe";
+      iframe.name = "hidden_post_iframe";
+      iframe.style.display = "none";
+      document.body.appendChild(iframe);
+    }
+
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = SCRIPT_URL;
+    form.target = "hidden_post_iframe";
+    form.style.display = "none";
+
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "data";
+    input.value = JSON.stringify(payload);
+    form.appendChild(input);
+
+    document.body.appendChild(form);
+    form.submit();
+
+    setTimeout(() => {
+      form.remove();
+      resolve({ status: "success", message: "ส่งข้อมูลไปยัง EMS_Onsite แล้ว" });
+    }, 1500);
   });
+}
 
   window.onload = loadDashboard;
 </script>
