@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ระบบบันทึกข้อมูล EMS_Onsite - รพ.ยะรัง (v1.4)</title>
+  <title>ระบบบันทึกข้อมูล EMS_Onsite - รพ.ยะรัง (v1.5)</title>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -22,7 +22,7 @@
     }
     .header h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
     .header p { margin: 4px 0 0; font-size: 0.85rem; opacity: 0.9; }
-    .container { max-width: 860px; margin: 16px auto; padding: 0 12px; }
+    .container { max-width: 880px; margin: 16px auto; padding: 0 12px; }
     .card {
       background: var(--card); border-radius: 12px; padding: 16px;
       margin-bottom: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.06);
@@ -37,9 +37,11 @@
       margin: 14px 0 10px; border-left: 3px solid var(--primary);
     }
     .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+    .kpi-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; text-align: center; }
     .kpi-box { background: #f8fafc; padding: 10px 6px; border-radius: 8px; border: 1px solid #e2e8f0; }
-    .kpi-num { font-size: 1.3rem; font-weight: 700; color: var(--primary); }
+    .kpi-num { font-size: 1.25rem; font-weight: 700; color: var(--primary); }
     .kpi-label { font-size: 0.75rem; color: #64748b; }
+    .kpi-sub { font-size: 0.72rem; color: #475569; margin-top: 2px; }
 
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -65,6 +67,7 @@
     .btn-submit:disabled { background: #94a3b8; cursor: not-allowed; }
     .triage-red { border-left: 4px solid #ef4444; }
     .triage-orange { border-left: 4px solid #f97316; }
+    .time-box { border-left: 4px solid #0284c7; }
     .status-msg { text-align: center; margin-top: 10px; font-size: 0.9rem; font-weight: 500; }
 
     .filter-bar {
@@ -75,7 +78,7 @@
       .filter-bar { grid-template-columns: 1fr 1fr; }
     }
     .table-wrap { width: 100%; overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; min-width: 720px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; min-width: 780px; }
     th, td { padding: 8px 9px; border-bottom: 1px solid #e5e7eb; text-align: left; }
     th { background: #f1f5f9; color: #334155; font-weight: 600; white-space: nowrap; }
     tr:hover td { background: #f8fafc; }
@@ -127,14 +130,14 @@
 <body>
 
 <div class="header">
-  <h1>🚑 ระบบบันทึกข้อมูล EMS_Onsite (v1.4)</h1>
+  <h1>🚑 ระบบบันทึกข้อมูล EMS_Onsite (v1.5)</h1>
   <p>โรงพยาบาลยะรัง จังหวัดปัตตานี (Sync Google Drive)</p>
 </div>
 
 <div class="container">
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <span style="font-weight:600; color:var(--primary-dark);">📊 สรุปยอดเคส EMS_Onsite</span>
+      <span style="font-weight:600; color:var(--primary-dark);">📊 สรุปยอดเคส เวลาออก และ Response Time</span>
       <select id="filterYear" style="width:auto; padding:4px 8px;" onchange="loadDashboard()">
         <option value="2570" selected>ปีงบ 2570</option>
         <option value="2569">ปีงบ 2569</option>
@@ -154,6 +157,18 @@
       <div class="kpi-box triage-orange">
         <div class="kpi-num" id="kpiOrange" style="color:#f97316;">-</div>
         <div class="kpi-label">เร่งด่วน (ส้ม)</div>
+      </div>
+    </div>
+    <div class="kpi-grid-2">
+      <div class="kpi-box time-box">
+        <div class="kpi-num" id="kpiAvgResp" style="color:#0284c7;">-</div>
+        <div class="kpi-label">เฉลี่ย Response Time (นาที)</div>
+        <div class="kpi-sub">สั่งการ → ถึงที่เกิดเหตุ</div>
+      </div>
+      <div class="kpi-box time-box">
+        <div class="kpi-num" id="kpiLatestDepart" style="color:#0369a1;">-</div>
+        <div class="kpi-label">สรุปเวลาออกล่าสุด</div>
+        <div class="kpi-sub" id="kpiDepartRange">ช่วงเวลาออก: -</div>
       </div>
     </div>
   </div>
@@ -226,11 +241,11 @@
         </datalist>
       </div>
 
-      <div class="section-sub">⏱️ บันทึกเวลาปฏิบัติการ</div>
+      <div class="section-sub">⏱️ บันทึกเวลาปฏิบัติการ และ Response Time</div>
       <div class="grid-3">
         <div class="form-group">
           <label>เวลาสั่งการ</label>
-          <input type="time" id="dispatchTime" required>
+          <input type="time" id="dispatchTime" oninput="calcResponseTime()" required>
         </div>
         <div class="form-group">
           <label>เวลาออกเหตุ</label>
@@ -238,11 +253,15 @@
         </div>
         <div class="form-group">
           <label>เวลาถึงที่เกิดเหตุ</label>
-          <input type="time" id="arriveSceneTime" oninput="calcSceneTime()" required>
+          <input type="time" id="arriveSceneTime" oninput="calcResponseTime(); calcSceneTime();" required>
         </div>
       </div>
 
-      <div class="grid-2">
+      <div class="grid-3">
+        <div class="form-group">
+          <label>Response Time (นาที)</label>
+          <input type="text" id="responseTimeMin" placeholder="สั่งการ → ถึงที่เกิดเหตุ" readonly>
+        </div>
         <div class="form-group">
           <label>เวลาออกจากที่เกิดเหตุ</label>
           <input type="time" id="leaveSceneTime" oninput="calcSceneTime()" required>
@@ -320,10 +339,10 @@
         <thead>
           <tr>
             <th>วัน-เวลารับแจ้ง</th>
-            <th>รับแจ้งจาก</th>
             <th>เลขที่/HN</th>
             <th>Triage</th>
-            <th>อาการสำคัญ</th>
+            <th>เวลาออก</th>
+            <th>Response Time</th>
             <th>ณ จุดเกิดเหตุ</th>
             <th>ระยะทาง</th>
             <th>จัดการ</th>
@@ -341,7 +360,7 @@
 <div class="modal-backdrop" id="detailModal" onclick="if(event.target===this) closeDetailModal()">
   <div class="modal-box">
     <div class="modal-header">
-      <span>📄 รายละเอียดเคส EMS_Onsite (v1.4)</span>
+      <span>📄 รายละเอียดเคส EMS_Onsite (v1.5)</span>
       <span style="cursor:pointer; font-size:1.1rem;" onclick="closeDetailModal()">✕</span>
     </div>
     <div id="detailContent"></div>
@@ -374,19 +393,26 @@
     }
   }
 
+  function calcDiffMin(startStr, endStr) {
+    if (!startStr || !endStr) return "";
+    const [sh, sm] = startStr.split(':').map(Number);
+    const [eh, em] = endStr.split(':').map(Number);
+    if ([sh, sm, eh, em].some(isNaN)) return "";
+    let diff = (eh * 60 + em) - (sh * 60 + sm);
+    if (diff < 0) diff += 1440;
+    return diff;
+  }
+
+  function calcResponseTime() {
+    const dispatchT = document.getElementById('dispatchTime').value;
+    const arriveT = document.getElementById('arriveSceneTime').value;
+    document.getElementById('responseTimeMin').value = calcDiffMin(dispatchT, arriveT);
+  }
+
   function calcSceneTime() {
     const arrive = document.getElementById('arriveSceneTime').value;
     const leave = document.getElementById('leaveSceneTime').value;
-    const outField = document.getElementById('sceneDurationMin');
-    if (!arrive || !leave) {
-      outField.value = "";
-      return;
-    }
-    const [ah, am] = arrive.split(':').map(Number);
-    const [lh, lm] = leave.split(':').map(Number);
-    let diff = (lh * 60 + lm) - (ah * 60 + am);
-    if (diff < 0) diff += 1440; // กรณีข้ามเที่ยงคืน
-    outField.value = diff;
+    document.getElementById('sceneDurationMin').value = calcDiffMin(arrive, leave);
   }
 
   function calcMileage() {
@@ -415,7 +441,7 @@
 
     const filtered = currentCases.filter(item => {
       const matchTriage = !tri || (item.triage && item.triage.includes(tri));
-      const haystack = `${item.notifyDateTime} ${item.notifySource} ${item.caseId} ${item.triage} ${item.chiefComplaint} ${item.outcome} ${item.recorder}`.toLowerCase();
+      const haystack = `${item.notifyDateTime} ${item.notifySource} ${item.caseId} ${item.triage} ${item.chiefComplaint} ${item.outcome} ${item.recorder} ${item.departTime}`.toLowerCase();
       const matchQuery = !q || haystack.includes(q);
       return matchTriage && matchQuery;
     });
@@ -433,11 +459,11 @@
     tbody.innerHTML = cases.map(item => `
       <tr>
         <td style="white-space:nowrap;">${item.notifyDateTime || "-"}</td>
-        <td>${item.notifySource || "-"}</td>
         <td><strong>${item.caseId || "-"}</strong></td>
         <td>${getTriageBadge(item.triage)}</td>
-        <td>${item.chiefComplaint || "-"}</td>
-        <td>${item.sceneDurationMin ? item.sceneDurationMin + " นาที" : "-"}</td>
+        <td>${item.departTime || "-"}</td>
+        <td>${item.responseTimeMin !== "" && item.responseTimeMin !== undefined ? item.responseTimeMin + " นาที" : "-"}</td>
+        <td>${item.sceneDurationMin !== "" && item.sceneDurationMin !== undefined ? item.sceneDurationMin + " นาที" : "-"}</td>
         <td>${item.totalMileage ? item.totalMileage + " กม." : "-"}</td>
         <td style="white-space:nowrap;">
           <button type="button" class="btn-sm btn-view" onclick='openDetailModal(${JSON.stringify(item)})'>ดู</button>
@@ -454,9 +480,11 @@
       <div class="detail-row"><span class="detail-label">รับแจ้งจากที่ใด</span><span class="detail-val">${item.notifySource || "-"}</span></div>
       <div class="detail-row"><span class="detail-label">ระดับ Triage</span><span class="detail-val">${getTriageBadge(item.triage)}</span></div>
       <div class="detail-row"><span class="detail-label">อาการสำคัญ</span><span class="detail-val">${item.chiefComplaint || "-"}</span></div>
-      <div class="detail-row"><span class="detail-label">เวลาสั่งการ / ออกเหตุ</span><span class="detail-val">${item.dispatchTime || "-"} / ${item.departTime || "-"}</span></div>
-      <div class="detail-row"><span class="detail-label">ถึงที่เกิดเหตุ / ออกจากที่เกิดเหตุ</span><span class="detail-val">${item.arriveSceneTime || "-"} / ${item.leaveSceneTime || "-"}</span></div>
-      <div class="detail-row"><span class="detail-label">เวลาที่ใช้ ณ จุดเกิดเหตุ</span><span class="detail-val">${item.sceneDurationMin ? item.sceneDurationMin + " นาที" : "-"}</span></div>
+      <div class="detail-row"><span class="detail-label">เวลาสั่งการ / เวลาออกเหตุ</span><span class="detail-val">${item.dispatchTime || "-"} / ${item.departTime || "-"}</span></div>
+      <div class="detail-row"><span class="detail-label">เวลาถึงที่เกิดเหตุ</span><span class="detail-val">${item.arriveSceneTime || "-"}</span></div>
+      <div class="detail-row"><span class="detail-label">Response Time</span><span class="detail-val">${item.responseTimeMin !== "" && item.responseTimeMin !== undefined ? item.responseTimeMin + " นาที" : "-"}</span></div>
+      <div class="detail-row"><span class="detail-label">เวลาออกจากที่เกิดเหตุ</span><span class="detail-val">${item.leaveSceneTime || "-"}</span></div>
+      <div class="detail-row"><span class="detail-label">เวลาที่ใช้ ณ จุดเกิดเหตุ</span><span class="detail-val">${item.sceneDurationMin !== "" && item.sceneDurationMin !== undefined ? item.sceneDurationMin + " นาที" : "-"}</span></div>
       <div class="detail-row"><span class="detail-label">เลขไมล์ (ออก - กลับ)</span><span class="detail-val">${item.mileageOut || "-"} - ${item.mileageIn || "-"}</span></div>
       <div class="detail-row"><span class="detail-label">รวมเลขไมล์ที่ออก</span><span class="detail-val">${item.totalMileage ? item.totalMileage + " กม." : "-"}</span></div>
       <div class="detail-row"><span class="detail-label">ผลการรักษา / การนำส่ง</span><span class="detail-val">${item.outcome || "-"}</span></div>
@@ -505,6 +533,11 @@
       document.getElementById('kpiTotal').innerText = data.total || 0;
       document.getElementById('kpiRed').innerText = data.triage["Resuscitation (แดง)"] || 0;
       document.getElementById('kpiOrange').innerText = data.triage["Emergency (ส้ม)"] || 0;
+      document.getElementById('kpiAvgResp').innerText = (data.avgResponseTime && data.avgResponseTime !== "-")
+        ? `${data.avgResponseTime} นาที` : "-";
+      document.getElementById('kpiLatestDepart').innerText = data.latestDepartTime || "-";
+      document.getElementById('kpiDepartRange').innerText = `ช่วงเวลาออก: ${data.departRange || "-"}`;
+
       currentCases = data.recentCases || [];
       applyFilters();
     } catch (err) {
@@ -542,6 +575,7 @@
       dispatchTime: document.getElementById('dispatchTime').value,
       departTime: document.getElementById('departTime').value,
       arriveSceneTime: document.getElementById('arriveSceneTime').value,
+      responseTimeMin: document.getElementById('responseTimeMin').value,
       leaveSceneTime: document.getElementById('leaveSceneTime').value,
       sceneDurationMin: document.getElementById('sceneDurationMin').value,
       mileageOut: mOut,
@@ -559,7 +593,7 @@
       const result = await response.json();
       if (result.status === "success") {
         msg.style.color = "#0d7a5f";
-        msg.innerText = "✅ บันทึกข้อมูลลงไฟล์ EMS_Onsite (v1.4) เรียบร้อย!";
+        msg.innerText = "✅ บันทึกข้อมูลลงไฟล์ EMS_Onsite (v1.5) เรียบร้อย!";
         document.getElementById('filterYear').value = payload.fiscalYear;
         document.getElementById('emsForm').reset();
         document.getElementById('fiscalYear').value = payload.fiscalYear;
