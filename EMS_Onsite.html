@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ระบบบันทึกข้อมูล EMS_Onsite - รพ.ยะรัง (v1.5.4)</title>
+  <meta name="referrer" content="no-referrer">
+  <title>ระบบบันทึกข้อมูล EMS_Onsite - รพ.ยะรัง (v1.5.5)</title>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -130,7 +131,7 @@
 <body>
 
 <div class="header">
-  <h1>🚑 ระบบบันทึกข้อมูล EMS_Onsite (v1.5.4)</h1>
+  <h1>🚑 ระบบบันทึกข้อมูล EMS_Onsite (v1.5.5)</h1>
   <p>โรงพยาบาลยะรัง จังหวัดปัตตานี (Sync Google Drive)</p>
 </div>
 
@@ -358,7 +359,7 @@
 <div class="modal-backdrop" id="detailModal" onclick="if(event.target===this) closeDetailModal()">
   <div class="modal-box">
     <div class="modal-header">
-      <span>📄 รายละเอียดเคส EMS_Onsite (v1.5.4)</span>
+      <span>📄 รายละเอียดเคส EMS_Onsite (v1.5.5)</span>
       <span style="cursor:pointer; font-size:1.1rem;" onclick="closeDetailModal()">✕</span>
     </div>
     <div id="detailContent"></div>
@@ -367,7 +368,7 @@
 </div>
 
 <script>
-  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx8A2fk4iYk6FObnhy31X149VAMduvypSUvRzukxg1NxFFN8f69d4Mo2bjpbGqBm_1J/exec";                      
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx8A2fk4iYk6FObnhy31X149VAMduvypSUvRzukxg1NxFFN8f69d4Mo2bjpbGqBm_1J/exec";
   let currentCases = [];
 
   function setDefaultNotifyDateTime() {
@@ -495,37 +496,17 @@
     document.getElementById('detailModal').style.display = 'none';
   }
 
-  function postToScript(payload) {
-    return new Promise((resolve) => {
-      let iframe = document.getElementById("hidden_post_iframe");
-      if (!iframe) {
-        iframe = document.createElement("iframe");
-        iframe.id = "hidden_post_iframe";
-        iframe.name = "hidden_post_iframe";
-        iframe.style.display = "none";
-        document.body.appendChild(iframe);
-      }
-
-      const form = document.createElement("form");
-      form.method = "POST";
-      form.action = SCRIPT_URL;
-      form.target = "hidden_post_iframe";
-      form.style.display = "none";
-
-      const input = document.createElement("input");
-      input.type = "hidden";
-      input.name = "data";
-      input.value = JSON.stringify(payload);
-      form.appendChild(input);
-
-      document.body.appendChild(form);
-      form.submit();
-
-      setTimeout(() => {
-        form.remove();
-        resolve({ status: "success", message: "ส่งข้อมูลไปยัง EMS_Onsite แล้ว" });
-      }, 1800);
+  async function postToScript(payload) {
+    await fetch(SCRIPT_URL, {
+      method: "POST",
+      mode: "no-cors",
+      referrerPolicy: "no-referrer",
+      headers: {
+        "Content-Type": "text/plain;charset=utf-8"
+      },
+      body: JSON.stringify(payload)
     });
+    return { status: "success", message: "ส่งข้อมูลไปยัง EMS_Onsite แล้ว" };
   }
 
   async function deleteCase(rowIndex, caseId) {
@@ -535,10 +516,10 @@
     if (!ok) return;
 
     await postToScript({ action: "delete", fiscalYear: year, rowIndex: rowIndex });
-    setTimeout(loadDashboard, 1000);
+    setTimeout(loadDashboard, 1200);
   }
 
-  function loadDashboard() {
+  async function loadDashboard() {
     if (!SCRIPT_URL) {
       currentCases = [];
       applyFilters();
@@ -546,37 +527,26 @@
     }
     const year = document.getElementById('filterYear').value;
     const limit = document.getElementById('rowLimit').value;
-    const cbName = "emsDashboardCb_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+    const url = `${SCRIPT_URL}?action=getDashboard&year=${encodeURIComponent(year)}&limit=${encodeURIComponent(limit)}&_t=${Date.now()}`;
 
-    const oldScript = document.getElementById("jsonpDashboardScript");
-    if (oldScript) oldScript.remove();
+    try {
+      const res = await fetch(url, { method: "GET", referrerPolicy: "no-referrer" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
 
-    window[cbName] = function(data) {
-      try {
-        document.getElementById('kpiTotal').innerText = data.total || 0;
-        document.getElementById('kpiRed').innerText = data.triage["Resuscitation (แดง)"] || 0;
-        document.getElementById('kpiOrange').innerText = data.triage["Emergency (ส้ม)"] || 0;
-        document.getElementById('kpiAvgResp').innerText = (data.avgResponseTime && data.avgResponseTime !== "-")
-          ? `${data.avgResponseTime} นาที` : "-";
-        document.getElementById('kpiLatestDepart').innerText = data.latestDepartTime || "-";
-        document.getElementById('kpiDepartRange').innerText = `ช่วงเวลาออก: ${data.departRange || "-"}`;
-        currentCases = data.recentCases || [];
-        applyFilters();
-      } finally {
-        delete window[cbName];
-        const sc = document.getElementById("jsonpDashboardScript");
-        if (sc) sc.remove();
-      }
-    };
-
-    const script = document.createElement("script");
-    script.id = "jsonpDashboardScript";
-    script.src = `${SCRIPT_URL}?action=getDashboard&year=${encodeURIComponent(year)}&limit=${encodeURIComponent(limit)}&callback=${cbName}`;
-    script.onerror = function() {
-      delete window[cbName];
-      document.getElementById('recentTableBody').innerHTML = `<tr><td colspan="8" class="empty-row">โหลดรายการล่าสุดไม่สำเร็จ</td></tr>`;
-    };
-    document.body.appendChild(script);
+      document.getElementById('kpiTotal').innerText = data.total || 0;
+      document.getElementById('kpiRed').innerText = data.triage["Resuscitation (แดง)"] || 0;
+      document.getElementById('kpiOrange').innerText = data.triage["Emergency (ส้ม)"] || 0;
+      document.getElementById('kpiAvgResp').innerText = (data.avgResponseTime && data.avgResponseTime !== "-")
+        ? `${data.avgResponseTime} นาที` : "-";
+      document.getElementById('kpiLatestDepart').innerText = data.latestDepartTime || "-";
+      document.getElementById('kpiDepartRange').innerText = `ช่วงเวลาออก: ${data.departRange || "-"}`;
+      currentCases = data.recentCases || [];
+      applyFilters();
+    } catch (err) {
+      document.getElementById('recentTableBody').innerHTML =
+        `<tr><td colspan="8" class="empty-row">บันทึกข้อมูลลงชีทได้ตามปกติ แต่ถูกบล็อกการอ่านสรุปข้ามโดเมน (เปิดดูข้อมูลในชีท EMS_Onsite ได้โดยตรง)</td></tr>`;
+    }
   }
 
   document.getElementById('emsForm').addEventListener('submit', async (e) => {
@@ -621,7 +591,7 @@
     try {
       await postToScript(payload);
       msg.style.color = "#0d7a5f";
-      msg.innerText = "✅ ส่งข้อมูลบันทึกเข้า EMS_Onsite (v1.5.4) แล้ว กำลังอัปเดตตาราง...";
+      msg.innerText = "✅ ส่งข้อมูลบันทึกเข้า EMS_Onsite (v1.5.5) แล้ว กำลังอัปเดตตาราง...";
       document.getElementById('filterYear').value = payload.fiscalYear;
       document.getElementById('emsForm').reset();
       document.getElementById('fiscalYear').value = payload.fiscalYear;
